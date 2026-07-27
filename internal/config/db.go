@@ -10,7 +10,7 @@ import (
 	"gorm.io/gorm"
 )
 
-type Config struct {
+type DBConfig struct {
 	DBHost     string
 	DBPort     int
 	DBUser     string
@@ -19,10 +19,10 @@ type Config struct {
 	SSLMode    string
 }
 
-func LoadConfig() *Config {
+func LoadConfig() *DBConfig {
 	_ = godotenv.Load()
 
-	return &Config{
+	return &DBConfig{
 		DBHost:     GetString("DB_HOST", "localhost"),
 		DBPort:     GetInt("DB_PORT", 5432),
 		DBUser:     GetString("DB_USER", "postgres"),
@@ -32,14 +32,14 @@ func LoadConfig() *Config {
 	}
 }
 
-func (c *Config) GetDSN() string {
+func (c *DBConfig) GetDSN() string {
 	return fmt.Sprintf(
 		"host=%s user=%s password=%s dbname=%s port=%d sslmode=%s TimeZone=UTC",
 		c.DBHost, c.DBUser, c.DBPassword, c.DBName, c.DBPort, c.SSLMode,
 	)
 }
 
-func InitDB(cfg *Config) *gorm.DB {
+func InitDB(cfg *DBConfig) *gorm.DB {
 	db, err := gorm.Open(postgres.Open(cfg.GetDSN()), &gorm.Config{})
 	if err != nil {
 		log.Fatalf("Failed to connect to DB, err: %v\n", err)
