@@ -1,0 +1,66 @@
+package config
+
+import (
+	"fmt"
+	"log"
+	"time"
+
+	"github.com/joho/godotenv"
+	"gorm.io/driver/postgres"
+	"gorm.io/gorm"
+)
+
+type Config struct {
+	DBHost     string
+	DBPort     int
+	DBUser     string
+	DBPassword string
+	DBName     string
+	SSLMode    string
+}
+
+func LoadConfig() *Config {
+	_ = godotenv.Load()
+
+	return &Config{
+		DBHost:     GetString("DB_HOST", "localhost"),
+		DBPort:     GetInt("DB_PORT", 5432),
+		DBUser:     GetString("DB_USER", "postgres"),
+		DBPassword: GetString("DB_PASSWORD", "password"),
+		DBName:     GetString("DB_NAME", "booking-db"),
+		SSLMode:    GetString("SSL_MODE", "disable"),
+	}
+}
+
+func (c *Config) GetDSN() string {
+	return fmt.Sprintf(
+		"host=%s user=%s password=%s dbname=%s port=%d sslmode=%s TimeZone=UTC",
+		c.DBHost, c.DBUser, c.DBPassword, c.DBName, c.DBPort, c.SSLMode,
+	)
+}
+
+func InitDB(cfg *Config) *gorm.DB {
+	db, err := gorm.Open(postgres.Open(cfg.GetDSN()), &gorm.Config{})
+	if err != nil {
+		log.Fatalf("Failed to connect to DB, err: %v\n", err)
+	}
+
+	sqlDB, err := db.DB()
+	if err != nil {
+		log.Fatalf("Failed to get sql.DB from gorm.DB, err: %v\n", err)
+	}
+
+	sqlDB.SetMaxOpenConns(25)
+	sqlDB.SetMaxIdleConns(5)
+	sqlDB.SetConnMaxLifetime(15 * time.Minute)
+
+	log.Println("Database connection pool established")
+
+	err = db.AutoMigrate(
+	// TODO: add models as they are created.
+	)
+	if err != nil {
+		log.Fatalf("Failed to auto-migrate database schema: %v", err)
+	}
+	return db
+}
