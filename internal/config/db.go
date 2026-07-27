@@ -5,6 +5,7 @@ import (
 	"log"
 	"time"
 
+	"github.com/amirm-mamnoon/booking-app/internal/models"
 	"github.com/joho/godotenv"
 	"gorm.io/driver/postgres"
 	"gorm.io/gorm"
@@ -57,7 +58,11 @@ func InitDB(cfg *DBConfig) *gorm.DB {
 	log.Println("Database connection pool established")
 
 	err = db.AutoMigrate(
-	// TODO: add models as they are created.
+		// TODO: add models as they are created.
+		&models.User{},
+		&models.Room{},
+		&models.RoomAvailability{},
+		&models.Booking{},
 	)
 	if err != nil {
 		log.Fatalf("Failed to auto-migrate database schema: %v", err)
