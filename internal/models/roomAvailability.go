@@ -6,7 +6,6 @@ import (
 	"gorm.io/gorm"
 )
 
-// RoomAvailability defines the weekly schedule when a room can be booked.
 type RoomAvailability struct {
 	ID        uint           `gorm:"primaryKey;autoIncrement"`
 	RoomID    uint           `gorm:"not null;index"`
