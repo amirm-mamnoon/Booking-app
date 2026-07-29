@@ -17,6 +17,7 @@ type RoomRepository interface {
 	GetAll() ([]models.Room, error)
 	Update(room *models.Room) error
 	Delete(room *models.Room) error
+	List(offset int, limit int) ([]models.Room, int64, error)
 }
 
 type roomRepository struct {
@@ -60,4 +61,22 @@ func (r *roomRepository) GetByID(id uint) (*models.Room, error) {
 // Update implements [RoomRepository].
 func (r *roomRepository) Update(room *models.Room) error {
 	return r.db.Save(room).Error
+}
+
+func (r *roomRepository) List(offset int, limit int) ([]models.Room, int64, error) {
+	var rooms []models.Room
+	var total int64
+
+	if err := r.db.Model(&models.Room{}).Count(&total).Error; err != nil {
+		return nil, 0, err
+	}
+
+	err := r.db.
+		Preload("Availabilities").
+		Offset(offset).
+		Limit(limit).
+		Order("id ASC").
+		Find(&rooms).Error
+
+	return rooms, total, err
 }
