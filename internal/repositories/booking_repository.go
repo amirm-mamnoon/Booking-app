@@ -69,11 +69,6 @@ func (r *bookingRepository) GetByID(id uint) (*models.Booking, error) {
 
 func (r *bookingRepository) GetOverlappingBookings(roomID uint, start, end time.Time) ([]models.Booking, error) {
 	var bookings []models.Booking
-	// Standard interval-overlap test: two ranges [start,end) overlap if
-	// existing.start < newEnd AND existing.end > newStart. Using start/end
-	// on both sides (instead of comparing against different bounds) is what
-	// makes this also catch exact-duplicate and partial-overlap bookings,
-	// while still allowing back-to-back bookings (existing.end == newStart).
 	err := r.db.Where("room_id = ? AND status != ?", roomID, "cancelled").
 		Where("start_time < ? AND end_time > ?", end, start).
 		Find(&bookings).Error
