@@ -1,0 +1,152 @@
+package handlers
+
+import (
+	"errors"
+	"log"
+	"net/http"
+	"strconv"
+	"time"
+
+	"github.com/amirm-mamnoon/booking-app/internal/repositories"
+	"github.com/amirm-mamnoon/booking-app/internal/services"
+	"github.com/gin-gonic/gin"
+)
+
+type RoomHandler struct {
+	roomSvc services.RoomService
+}
+
+func NewRoomHandler(roomSvc services.RoomService) *RoomHandler {
+	return &RoomHandler{
+		roomSvc: roomSvc,
+	}
+}
+
+func (h *RoomHandler) CreateRoom(c *gin.Context) {
+	var createRoomInput services.CreateRoomInput
+	if err := c.ShouldBindJSON(&createRoomInput); err != nil {
+		c.JSON(http.StatusBadRequest, gin.H{"error:": "Invalid request body"})
+		log.Printf("Error400: %v\n", err)
+		return
+	}
+
+	room, err := h.roomSvc.Create(createRoomInput)
+	if err != nil {
+		if errors.Is(err, services.ErrInvalidCreateRoomInput) {
+			c.JSON(http.StatusBadRequest, gin.H{"error": err.Error()})
+			log.Printf("Error400: %v\n", err)
+			return
+		}
+		c.JSON(http.StatusInternalServerError, gin.H{"error": "Internal server error"})
+		log.Printf("Error500: %v\n", err)
+		return
+	}
+
+	c.JSON(http.StatusCreated, gin.H{
+		"message": "room created successfully",
+		"data":    room,
+	})
+}
+
+func (h *RoomHandler) GetRoomByID(c *gin.Context) {
+	idParam := c.Param("id")
+	id, err := strconv.ParseUint(idParam, 10, 64)
+	if err != nil {
+		c.JSON(http.StatusBadRequest, gin.H{"error": "Invalid ID parameter"})
+		log.Printf("Error400: %v\n", err)
+		return
+	}
+
+	room, err := h.roomSvc.GetRoomByID(uint(id))
+	if err != nil {
+		if errors.Is(err, repositories.ErrRoomNotFound) {
+			c.JSON(http.StatusNotFound, gin.H{"error": err.Error()})
+			log.Printf("Error404: %v\n", err)
+			return
+		}
+		c.JSON(http.StatusInternalServerError, gin.H{"error": "Internal server error"})
+		log.Printf("Error500: %v\n", err)
+		return
+	}
+
+	c.JSON(http.StatusOK, gin.H{"data": room})
+}
+
+func (h *RoomHandler) ListRooms(c *gin.Context) {
+	page, err := strconv.Atoi(c.DefaultQuery("page", "1"))
+	if err != nil || page < 1 {
+		page = 1
+	}
+
+	limit, err := strconv.Atoi(c.DefaultQuery("limit", "1"))
+	if err != nil || limit < 1 {
+		limit = 10
+	}
+
+	rooms, total, err := h.roomSvc.ListRooms(page, limit)
+	if err != nil {
+		c.JSON(http.StatusInternalServerError, gin.H{"error": "Failed to fetch rooms"})
+		log.Printf("Error500: %v\n", err)
+		return
+	}
+
+	c.JSON(http.StatusOK, gin.H{
+		"data": rooms,
+		"meta": gin.H{
+			"total": total,
+			"page":  page,
+			"limit": limit,
+		},
+	})
+}
+
+func (h *RoomHandler) GetAvailableSlots(c *gin.Context) {
+	idParam := c.Param("id")
+	roomID, err := strconv.ParseUint(idParam, 10, 64)
+	if err != nil {
+		c.JSON(http.StatusBadRequest, gin.H{"error": "Invalid room ID parameter"})
+		return
+	}
+
+	fromStr := c.Query("from")
+	toStr := c.Query("to")
+
+	if fromStr == "" || toStr == "" {
+		c.JSON(http.StatusBadRequest, gin.H{"error": "Both 'from' and 'to' query parameters are required"})
+		return
+	}
+
+	from, errFrom := time.Parse(time.RFC3339, fromStr)
+	to, errTO := time.Parse(time.RFC3339, toStr)
+
+	if errFrom != nil || errTO != nil {
+		c.JSON(http.StatusBadRequest, gin.H{"error": "Both 'from' and 'to' query parameters are required (RFC3339 format)"})
+		return
+	}
+
+	slots, err := h.roomSvc.GetAvailableSlot(uint(roomID), from, to)
+	if err != nil {
+		// Explain || err.Error() == something
+		if errors.Is(err, services.ErrInvalidTimeSlot) || err.Error() == "Invalid time slot" {
+			c.JSON(http.StatusBadRequest, gin.H{"error": err.Error()})
+			log.Printf("Error400: %v\n", err)
+			return
+		}
+
+		if errors.Is(err, repositories.ErrRoomNotFound) || err.Error() == "Room not found" {
+			c.JSON(http.StatusNotFound, gin.H{"error": "Room not found"})
+			log.Printf("Error404: %v\n", err)
+			return
+		}
+
+		c.JSON(http.StatusInternalServerError, gin.H{"error": "Failed to calculate available slots"})
+		log.Printf("Error500: %v\n", err)
+		return
+	}
+
+	if slots == nil {
+		slots = []services.TimeSlot{}
+	}
+
+	c.JSON(http.StatusOK, gin.H{"data": slots})
+}
