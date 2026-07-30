@@ -34,7 +34,7 @@ type TimeSlot struct {
 type RoomService interface {
 	Create(input CreateRoomInput) (*models.Room, error)
 	ListRooms(page int, limit int) ([]models.Room, int64, error)
-	GetRoomByID(roomID int) (*models.Room, error)
+	GetRoomByID(roomID uint) (*models.Room, error)
 	GetAvailableSlot(roomID uint, from time.Time, to time.Time) ([]TimeSlot, error)
 }
 type roomService struct {
@@ -143,9 +143,12 @@ func (s *roomService) GetAvailableSlot(roomID uint, from time.Time, to time.Time
 }
 
 // GetRoomByID implements [RoomService].
-func (s *roomService) GetRoomByID(roomID int) (*models.Room, error) {
-	room, err := s.roomRepo.GetByID(uint(roomID))
+func (s *roomService) GetRoomByID(roomID uint) (*models.Room, error) {
+	room, err := s.roomRepo.GetByID(roomID)
 	if err != nil {
+		if errors.Is(err, ErrRoomNotFound) {
+			return nil, ErrRoomNotFound
+		}
 		return nil, err
 	}
 	if room == nil {
