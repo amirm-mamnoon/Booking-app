@@ -47,30 +47,6 @@ func (h *UserHandler) CreateUser(c *gin.Context) {
 	})
 }
 
-func (h *UserHandler) GetUserByID(c *gin.Context) {
-
-	idParam := c.Param("id")
-	id, err := strconv.ParseUint(idParam, 10, 64)
-	if err != nil {
-		c.JSON(http.StatusBadRequest, gin.H{"error": "Invalid User ID parameters"})
-		log.Printf("Error400: %v", err)
-		return
-	}
-
-	user, err := h.userSvc.GetUserByID(uint(id))
-	if err != nil {
-		if errors.Is(err, repositories.ErrUserNotFound) {
-			c.JSON(http.StatusNotFound, gin.H{"error": err.Error()})
-			log.Printf("Error404: %v", err)
-			return
-		}
-		c.JSON(http.StatusInternalServerError, gin.H{"error": "Unable to fetch user"})
-		return
-	}
-
-	c.JSON(http.StatusOK, gin.H{"data": user})
-}
-
 func (h *UserHandler) GetUserByEmail(c *gin.Context) {
 	email := c.Query("email")
 	if email == "" {
@@ -88,5 +64,28 @@ func (h *UserHandler) GetUserByEmail(c *gin.Context) {
 		c.JSON(http.StatusInternalServerError, gin.H{"error": "Unable to fetch user"})
 		return
 	}
+	c.JSON(http.StatusOK, gin.H{"data": user})
+}
+
+func (h *UserHandler) GetUserByID(c *gin.Context) {
+	value, exists := c.Get("authUserID")
+	if !exists {
+		c.JSON(http.StatusForbidden, gin.H{"error": "Unauthorized user, action forbidden"})
+		return
+	}
+	userIdParam := value.(string)
+	id, err := strconv.ParseUint(userIdParam, 10, 64)
+
+	user, err := h.userSvc.GetUserByID(uint(id))
+	if err != nil {
+		if errors.Is(err, repositories.ErrUserNotFound) {
+			c.JSON(http.StatusNotFound, gin.H{"error": err.Error()})
+			log.Printf("Error404: %v", err)
+			return
+		}
+		c.JSON(http.StatusInternalServerError, gin.H{"error": "Unable to fetch user"})
+		return
+	}
+
 	c.JSON(http.StatusOK, gin.H{"data": user})
 }

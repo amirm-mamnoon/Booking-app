@@ -23,7 +23,6 @@ func NewBookingHandler(bookingSvc services.BookingService) *BookingHandler {
 }
 
 type CreateBookingRequest struct {
-	UserID    uint      `json:"user_id" binding:"required"`
 	RoomID    uint      `json:"Room_id" binding:"required"`
 	StartTime time.Time `json:"start_time" binding:"required"`
 	EndTime   time.Time `json:"end_time" binding:"required"`
@@ -37,8 +36,16 @@ func (h *BookingHandler) CreateBooking(c *gin.Context) {
 		return
 	}
 
+	value, exists := c.Get("authUserID")
+	if !exists {
+		c.JSON(http.StatusForbidden, gin.H{"error": "Unauthorized user, action forbidden"})
+		return
+	}
+	userIdParam := value.(string)
+	userID, err := strconv.ParseUint(userIdParam, 10, 64)
+
 	booking, err := h.bookingSvc.Create(
-		req.UserID,
+		uint(userID),
 		req.RoomID,
 		req.StartTime,
 		req.EndTime,
@@ -72,8 +79,12 @@ func (h *BookingHandler) CancelBooking(c *gin.Context) {
 		return
 	}
 
-	// Since there is no auth middleware yet, we grab user_id from the query (e.g., ?user_id=1)
-	userIdParam := c.Query("user_id")
+	value, exists := c.Get("authUserID")
+	if !exists {
+		c.JSON(http.StatusForbidden, gin.H{"error": "Unauthorized user, action forbidden"})
+		return
+	}
+	userIdParam := value.(string)
 	userID, err := strconv.ParseUint(userIdParam, 10, 64)
 	if err != nil {
 		c.JSON(http.StatusUnauthorized, gin.H{"error": "user_id query parameter is required and must be a number"})
