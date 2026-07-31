@@ -2,14 +2,9 @@ package repositories
 
 import (
 	"errors"
-	"fmt"
 
 	"github.com/amirm-mamnoon/booking-app/internal/models"
 	"gorm.io/gorm"
-)
-
-var (
-	ErrUserNotFound = fmt.Errorf("User not found")
 )
 
 type UserRepository interface {

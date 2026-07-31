@@ -7,10 +7,6 @@ import (
 	"gorm.io/gorm"
 )
 
-var (
-	ErrRoomNotFound = errors.New("Room not found")
-)
-
 type RoomRepository interface {
 	Create(room *models.Room) error
 	GetByID(id uint) (*models.Room, error)

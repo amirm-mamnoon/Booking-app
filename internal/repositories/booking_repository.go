@@ -8,10 +8,6 @@ import (
 	"gorm.io/gorm"
 )
 
-var (
-	ErrBookingNotFound = errors.New("Booking Not Found")
-)
-
 type BookingRepository interface {
 	Create(booking *models.Booking) error
 	GetByID(id uint) (*models.Booking, error)
