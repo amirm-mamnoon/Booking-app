@@ -1,6 +1,7 @@
 package handlers
 
 import (
+	"github.com/amirm-mamnoon/booking-app/internal/cache"
 	"github.com/amirm-mamnoon/booking-app/internal/middleware"
 	"github.com/amirm-mamnoon/booking-app/internal/services"
 	"github.com/gin-gonic/gin"
@@ -12,11 +13,12 @@ func SetupRouter(
 	roomAvailSvc services.RoomAvailabilityService,
 	bookingSvc services.BookingService,
 	validator middleware.TokenValidator,
+	cache cache.CacheService,
 ) *gin.Engine {
 
 	userHandler := NewUserHandler(userSvc)
-	roomHandler := NewRoomHandler(roomSvc)
-	bookingHandler := NewBookingHandler(bookingSvc)
+	roomHandler := NewRoomHandler(roomSvc, cache)
+	bookingHandler := NewBookingHandler(bookingSvc, cache)
 	roomAvailHandler := NewRoomAvailabilityHandler(roomAvailSvc)
 
 	router := gin.Default()

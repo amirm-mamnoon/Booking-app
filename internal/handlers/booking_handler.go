@@ -2,11 +2,13 @@ package handlers
 
 import (
 	"errors"
+	"fmt"
 	"log"
 	"net/http"
 	"strconv"
 	"time"
 
+	"github.com/amirm-mamnoon/booking-app/internal/cache"
 	"github.com/amirm-mamnoon/booking-app/internal/repositories"
 	"github.com/amirm-mamnoon/booking-app/internal/services"
 	"github.com/gin-gonic/gin"
@@ -14,11 +16,13 @@ import (
 
 type BookingHandler struct {
 	bookingSvc services.BookingService
+	cache      cache.CacheService
 }
 
-func NewBookingHandler(bookingSvc services.BookingService) *BookingHandler {
+func NewBookingHandler(bookingSvc services.BookingService, cache cache.CacheService) *BookingHandler {
 	return &BookingHandler{
 		bookingSvc: bookingSvc,
+		cache:      cache,
 	}
 }
 
@@ -67,6 +71,11 @@ func (h *BookingHandler) CreateBooking(c *gin.Context) {
 		return
 	}
 
+	prefix := fmt.Sprintf("room_slots:%d:", req.RoomID)
+	if err := h.cache.DeleteByPrefix(c.Request.Context(), prefix); err != nil {
+		log.Printf("Warning: Failed to invalidate cache for prefix %s: %v", prefix, err)
+	}
+
 	c.JSON(http.StatusCreated, gin.H{
 		"message": "Booking created successfully",
 		"data":    booking,
@@ -93,6 +102,12 @@ func (h *BookingHandler) CancelBooking(c *gin.Context) {
 		return
 	}
 
+	booking, err := h.bookingSvc.GetBookingByID(uint(bookingID))
+	if err != nil {
+		c.JSON(http.StatusNotFound, gin.H{"error": "Booking not found"})
+		return
+	}
+
 	err = h.bookingSvc.CancelBooking(uint(bookingID), uint(userID))
 	if err != nil {
 		if errors.Is(err, repositories.ErrBookingNotFound) || errors.Is(err, services.ErrBookingNotFound) {
@@ -105,6 +120,11 @@ func (h *BookingHandler) CancelBooking(c *gin.Context) {
 		}
 		c.JSON(http.StatusInternalServerError, gin.H{"error": "Failed to cancel booking"})
 		return
+	}
+
+	prefix := fmt.Sprintf("room_slots:%d:", booking.RoomID)
+	if err := h.cache.DeleteByPrefix(c.Request.Context(), prefix); err != nil {
+		log.Printf("Warning: Failed to invalidate cache for prefix %s: %v", prefix, err)
 	}
 
 	c.JSON(http.StatusOK, gin.H{"message": "Booking canceled successfully"})

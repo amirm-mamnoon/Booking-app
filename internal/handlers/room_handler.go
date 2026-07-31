@@ -2,11 +2,13 @@ package handlers
 
 import (
 	"errors"
+	"fmt"
 	"log"
 	"net/http"
 	"strconv"
 	"time"
 
+	"github.com/amirm-mamnoon/booking-app/internal/cache"
 	"github.com/amirm-mamnoon/booking-app/internal/repositories"
 	"github.com/amirm-mamnoon/booking-app/internal/services"
 	"github.com/gin-gonic/gin"
@@ -14,11 +16,13 @@ import (
 
 type RoomHandler struct {
 	roomSvc services.RoomService
+	cache   cache.CacheService
 }
 
-func NewRoomHandler(roomSvc services.RoomService) *RoomHandler {
+func NewRoomHandler(roomSvc services.RoomService, cache cache.CacheService) *RoomHandler {
 	return &RoomHandler{
 		roomSvc: roomSvc,
+		cache:   cache,
 	}
 }
 
@@ -131,9 +135,16 @@ func (h *RoomHandler) GetAvailableSlots(c *gin.Context) {
 		return
 	}
 
-	slots, err := h.roomSvc.GetAvailableSlot(uint(roomID), from, to)
+	cacheKey := fmt.Sprintf("room_slots:%d:%s:%s", roomID, from.Format(time.RFC3339), to.Format(time.RFC3339))
+	var slots []services.TimeSlot
+
+	if err := h.cache.Get(c.Request.Context(), cacheKey, &slots); err == nil {
+		c.JSON(http.StatusOK, gin.H{"data": slots})
+		return
+	}
+
+	slots, err = h.roomSvc.GetAvailableSlot(uint(roomID), from, to)
 	if err != nil {
-		// Explain || err.Error() == something
 		if errors.Is(err, services.ErrInvalidTimeSlot) || err.Error() == "Invalid time slot" {
 			c.JSON(http.StatusBadRequest, gin.H{"error": err.Error()})
 			log.Printf("Error400: %v\n", err)
@@ -153,6 +164,10 @@ func (h *RoomHandler) GetAvailableSlots(c *gin.Context) {
 
 	if slots == nil {
 		slots = []services.TimeSlot{}
+	}
+
+	if err := h.cache.Set(c.Request.Context(), cacheKey, slots, time.Minute*5); err != nil {
+		log.Printf("Warning: Failed to set cache for key: %s, err: %v\n", cacheKey, err)
 	}
 
 	c.JSON(http.StatusOK, gin.H{"data": slots})

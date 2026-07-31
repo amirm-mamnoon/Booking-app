@@ -1,13 +1,16 @@
 package main
 
 import (
+	"context"
 	"log"
 
+	"github.com/amirm-mamnoon/booking-app/internal/cache"
 	"github.com/amirm-mamnoon/booking-app/internal/config"
 	"github.com/amirm-mamnoon/booking-app/internal/handlers"
 	"github.com/amirm-mamnoon/booking-app/internal/middleware"
 	"github.com/amirm-mamnoon/booking-app/internal/repositories"
 	"github.com/amirm-mamnoon/booking-app/internal/services"
+	"github.com/redis/go-redis/v9"
 )
 
 func main() {
@@ -42,8 +45,25 @@ func main() {
 
 	validator := middleware.NewTokenValidator(apiKey, 1)
 
+	redisHost := config.GetString("REDIS_HOST", "localhost:6379")
+
+	redisPassword := config.GetString("REDIS_PASSWORD", "redis")
+
+	rdb := redis.NewClient(&redis.Options{
+		Addr:     redisHost,
+		Password: redisPassword,
+		DB:       0,
+	})
+
+	if err := rdb.Ping(context.Background()).Err(); err != nil {
+		log.Fatalf("Failed to connect to Redis: %v", err)
+	}
+	log.Println("Successfully connected to Redis!")
+
+	cacheSvc := cache.NewRedisCache(rdb)
+
 	// 5. Setup Gin Router
-	router := handlers.SetupRouter(userSvc, roomSvc, availSvc, bookingSvc, validator)
+	router := handlers.SetupRouter(userSvc, roomSvc, availSvc, bookingSvc, validator, cacheSvc)
 
 	// 6. Start Server
 	port := ":8080" // Later, pull this from config.AppPort
