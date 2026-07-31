@@ -124,6 +124,13 @@ func (h *RoomHandler) GetAvailableSlots(c *gin.Context) {
 		return
 	}
 
+	const maxSlotRangeDays = 90
+	if to.Sub(from) > maxSlotRangeDays*24*time.Hour {
+		c.JSON(http.StatusBadRequest, gin.H{"error": "Date range too large; maximum is 90 days"})
+		log.Printf("Error400: Date range requested exceeded maximum limit\n")
+		return
+	}
+
 	slots, err := h.roomSvc.GetAvailableSlot(uint(roomID), from, to)
 	if err != nil {
 		// Explain || err.Error() == something
