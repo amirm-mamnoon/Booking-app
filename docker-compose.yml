@@ -1,5 +1,3 @@
-version: "3.9"
-
 services:
   db:
     image: docker.arvancloud.ir/postgres:17
@@ -14,15 +12,11 @@ services:
       timeout: 5s
       retries: 5
     restart: always
-    ports:
-      - "5432:5432"
-    volumes:
-      - db_data:/var/lib/postgresql/data
     networks:
       - booking-app-network
 
   redis:
-    image: redis:7.0.11-alpine
+    image: docker.arvancloud.ir/redis:7.0.11-alpine
     restart: always
     healthcheck:
       test: ["CMD", "redis-cli", "ping"]
@@ -30,7 +24,37 @@ services:
       timeout: 5s
       retries: 5
     container_name: booking-app-redis
-    ports:
-      - "6379:6379"
+    command: ["redis-server", "--requirepass", "${REDIS_PASSWORD}"]
     networks:
       - booking-app-network
+
+  api:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: booking-app-api
+    restart: always
+    depends_on:
+      db:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    environment:
+      DB_HOST: db
+      DB_PORT: 5432
+      DB_USER: ${POSTGRES_USER}
+      DB_PASSWORD: ${POSTGRES_PASSWORD}
+      DB_NAME: ${POSTGRES_DB}
+      SSL_MODE: disable
+      REDIS_HOST: redis:6379
+      REDIS_PASSWORD: ${REDIS_PASSWORD}
+      API_KEY: ${API_KEY}
+    ports:
+      - "8080:8080"
+    networks:
+      - booking-app-network
+
+
+
+networks:
+  booking-app-network:
