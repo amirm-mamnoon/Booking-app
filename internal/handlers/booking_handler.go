@@ -51,10 +51,12 @@ func (h *BookingHandler) CreateBooking(c *gin.Context) {
 		req.EndTime,
 	)
 	if err != nil {
+
 		// known business logic errors
 		if (errors.Is(err, services.ErrRoomAlreadyBooked)) ||
 			errors.Is(err, services.ErrRoomNotAvailable) ||
-			errors.Is(err, services.ErrInvalidTime) {
+			errors.Is(err, services.ErrInvalidTime) ||
+			errors.Is(err, services.ErrOverlapDetectedByDB) {
 			c.JSON(http.StatusBadRequest, gin.H{"error": err.Error()})
 			log.Printf("Error400: %v\n", err)
 			return

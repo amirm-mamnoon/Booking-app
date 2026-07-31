@@ -1,10 +1,12 @@
 package services
 
 import (
+	"errors"
 	"time"
 
 	"github.com/amirm-mamnoon/booking-app/internal/models"
 	"github.com/amirm-mamnoon/booking-app/internal/repositories"
+	"github.com/jackc/pgx/v5/pgconn"
 )
 
 type BookingFilter struct {
@@ -123,6 +125,11 @@ func (s *bookingService) Create(userID uint, roomID uint, start time.Time, end t
 
 	err = s.bookingRepo.Create(newBooking)
 	if err != nil {
+		var pgErr *pgconn.PgError
+
+		if errors.As(err, &pgErr) && pgErr.Code == "23P01" {
+			return nil, ErrOverlapDetectedByDB
+		}
 		return nil, err
 	}
 

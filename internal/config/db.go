@@ -67,5 +67,28 @@ func InitDB(cfg *DBConfig) *gorm.DB {
 	if err != nil {
 		log.Fatalf("Failed to auto-migrate database schema: %v", err)
 	}
+	if err := db.Exec("CREATE EXTENSION IF NOT EXISTS btree_gist;"); err != nil {
+		log.Fatalf("Failed to create btree_gist extension: %v\n", err)
+	}
+
+	const exclusionConstraint = `
+	DO $$ 
+	BEGIN 
+		IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname = 'no_overlapping_bookings') THEN 
+			ALTER TABLE bookings 
+			ADD CONSTRAINT no_overlapping_bookings 
+			EXCLUDE USING gist (
+				room_id WITH =, 
+				tstzrange(start_time, end_time) WITH &&
+			) 
+			WHERE (status != 'cancelled'); 
+		END IF; 
+	END; 
+	$$;`
+
+	if err := db.Exec(exclusionConstraint); err != nil {
+		log.Fatalf("Failed to add exclusion constraint: %v\n", err)
+	}
+
 	return db
 }

@@ -9,6 +9,7 @@ var (
 	ErrRoomNotAvailable        = errors.New("Room Not Available During These Hours")
 	ErrRoomAlreadyBooked       = errors.New("Room Is Already Booked")
 	ErrUnauthorizedCancel      = errors.New("You can Only Cancel Your Own Bookings")
+	ErrOverlapDetectedByDB     = errors.New("booking overlap detected by database constraint")
 	ErrBookingCancelTooLate    = errors.New("Cannot Cancel A Booking That Has Already Started")
 	ErrInvalidTimeSlot         = errors.New("'from' time must be before 'to' time")
 	ErrInvalidUserInput        = errors.New("invalid user input: name and valid email are required")
