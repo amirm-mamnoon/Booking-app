@@ -1,6 +1,7 @@
 package handlers
 
 import (
+	"github.com/amirm-mamnoon/booking-app/internal/middleware"
 	"github.com/amirm-mamnoon/booking-app/internal/services"
 	"github.com/gin-gonic/gin"
 )
@@ -10,41 +11,41 @@ func SetupRouter(
 	roomSvc services.RoomService,
 	roomAvailSvc services.RoomAvailabilityService,
 	bookingSvc services.BookingService,
+	validator middleware.TokenValidator,
 ) *gin.Engine {
-
-	router := gin.Default()
 
 	userHandler := NewUserHandler(userSvc)
 	roomHandler := NewRoomHandler(roomSvc)
 	bookingHandler := NewBookingHandler(bookingSvc)
 	roomAvailHandler := NewRoomAvailabilityHandler(roomAvailSvc)
 
+	router := gin.Default()
+
 	api := router.Group("/api/v1")
-	{
-		// Users
-		api.POST("/users", userHandler.CreateUser)
-		api.GET("/users/:id", userHandler.GetUserByID)
-		api.GET("/users", userHandler.GetUserByEmail) // using query parameter ?email=...
 
-		// Rooms
-		api.POST("/rooms", roomHandler.CreateRoom)
-		api.GET("/rooms", roomHandler.ListRooms)
-		api.GET("/rooms/:id", roomHandler.GetRoomByID)
-		api.GET("rooms/:id/slots", roomHandler.GetAvailableSlots)
+	// PUBLIC ROUTES: No auth required
+	public := api.Group("/")
+	public.POST("/users", userHandler.CreateUser)
+	public.GET("/rooms", roomHandler.ListRooms)
+	public.GET("/rooms/:id", roomHandler.GetRoomByID)
+	public.GET("/rooms/:id/slots", roomHandler.GetAvailableSlots)
 
-		// Room Availabilities
-		api.POST("/rooms/:id/availabilities", roomAvailHandler.AddAvailability)
-		api.GET("/rooms/:id/availabilities", roomAvailHandler.GetRoomSchedule)
-		api.DELETE("/rooms/:id/availabilities", roomAvailHandler.ClearRoomSchedule)
-		api.DELETE("/availabilities/:id", roomAvailHandler.RemoveAvailability)
+	// PROTECTED ROUTES: Identity verified via middleware
+	protected := api.Group("/")
+	protected.Use(middleware.RequireAuth(validator))
 
-		// Bookings
-		api.POST("/bookings", bookingHandler.CreateBooking)
-		api.GET("/bookings/:id", bookingHandler.GetBookingByID)
-		api.GET("/bookings", bookingHandler.GetRoomBookings) // using query parameter ?room_id=...
-		api.GET("/users/:id/bookings", bookingHandler.GetUserBookings)
-		api.DELETE("/bookings/:id", bookingHandler.CancelBooking)
-	}
+	// User routes
+	protected.GET("/users/me", userHandler.GetUserByID)
+
+	// Room management (Needs identity, ideally admin later)
+	protected.POST("/rooms", roomHandler.CreateRoom)
+	protected.POST("/rooms/:id/availabilities", roomAvailHandler.AddAvailability)
+	protected.DELETE("/rooms/:id/availabilities", roomAvailHandler.ClearRoomSchedule)
+	protected.DELETE("/availabilities/:id", roomAvailHandler.RemoveAvailability)
+
+	// Booking management
+	protected.POST("/bookings", bookingHandler.CreateBooking)
+	protected.DELETE("/bookings/:id", bookingHandler.CancelBooking)
 
 	return router
 }
