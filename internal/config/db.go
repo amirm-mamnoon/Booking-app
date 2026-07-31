@@ -67,8 +67,8 @@ func InitDB(cfg *DBConfig) *gorm.DB {
 	if err != nil {
 		log.Fatalf("Failed to auto-migrate database schema: %v", err)
 	}
-	if err := db.Exec("CREATE EXTENSION IF NOT EXISTS btree_gist;"); err != nil {
-		log.Fatalf("Failed to create btree_gist extension: %v\n", err)
+	if result := db.Exec("CREATE EXTENSION IF NOT EXISTS btree_gist;"); result.Error != nil {
+		log.Fatalf("Failed to create btree_gist extension: %v\n", result.Error)
 	}
 
 	const exclusionConstraint = `
@@ -86,8 +86,8 @@ func InitDB(cfg *DBConfig) *gorm.DB {
 	END; 
 	$$;`
 
-	if err := db.Exec(exclusionConstraint); err != nil {
-		log.Fatalf("Failed to add exclusion constraint: %v\n", err)
+	if result := db.Exec(exclusionConstraint); result.Error != nil {
+		log.Fatalf("Failed to add exclusion constraint: %v\n", result.Error)
 	}
 
 	return db
