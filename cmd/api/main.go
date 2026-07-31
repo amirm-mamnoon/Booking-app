@@ -5,6 +5,7 @@ import (
 
 	"github.com/amirm-mamnoon/booking-app/internal/config"
 	"github.com/amirm-mamnoon/booking-app/internal/handlers"
+	"github.com/amirm-mamnoon/booking-app/internal/middleware"
 	"github.com/amirm-mamnoon/booking-app/internal/repositories"
 	"github.com/amirm-mamnoon/booking-app/internal/services"
 )
@@ -31,10 +32,20 @@ func main() {
 	availSvc := services.NewRoomAvailabilityService(availRepo)
 	bookingSvc := services.NewBookingService(bookingRepo, roomRepo)
 
-	// 4. Setup Gin Router
-	router := handlers.SetupRouter(userSvc, roomSvc, availSvc, bookingSvc)
+	// 4. Instantiate the validator
+	// For this take-home task, I'll map successful auth to User ID 1
+	apiKey := config.GetString("API_KEY", "")
+	if apiKey == "" {
+		log.Println("WARNING: API_KEY not set, using default dev key")
+		apiKey = "SUPER-SECRETLY-SECRET-API-KEY"
+	}
 
-	// 5. Start Server
+	validator := middleware.NewTokenValidator(apiKey, 1)
+
+	// 5. Setup Gin Router
+	router := handlers.SetupRouter(userSvc, roomSvc, availSvc, bookingSvc, validator)
+
+	// 6. Start Server
 	port := ":8080" // Later, pull this from config.AppPort
 	log.Printf("Server is running on http://localhost%s\n", port)
 
