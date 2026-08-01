@@ -24,30 +24,27 @@ func SetupRouter(
 	router := gin.Default()
 
 	api := router.Group("/api/v1")
-
-	// PUBLIC ROUTES: No auth required
 	public := api.Group("/")
+	protected := api.Group("/")
+	protected.Use(middleware.RequireAuth(validator))
+
 	public.POST("/users", userHandler.CreateUser)
 	public.GET("/rooms", roomHandler.ListRooms)
 	public.GET("/rooms/:id", roomHandler.GetRoomByID)
 	public.GET("/rooms/:id/slots", roomHandler.GetAvailableSlots)
+	public.GET("/rooms/:id/availabilities", roomAvailHandler.GetRoomSchedule)
 
-	// PROTECTED ROUTES: Identity verified via middleware
-	protected := api.Group("/")
-	protected.Use(middleware.RequireAuth(validator))
-
-	// User routes
 	protected.GET("/users/me", userHandler.GetUserByID)
 
-	// Room management (Needs identity, ideally admin later)
 	protected.POST("/rooms", roomHandler.CreateRoom)
 	protected.POST("/rooms/:id/availabilities", roomAvailHandler.AddAvailability)
 	protected.DELETE("/rooms/:id/availabilities", roomAvailHandler.ClearRoomSchedule)
 	protected.DELETE("/availabilities/:id", roomAvailHandler.RemoveAvailability)
 
-	// Booking management
 	protected.POST("/bookings", bookingHandler.CreateBooking)
 	protected.DELETE("/bookings/:id", bookingHandler.CancelBooking)
+
+	protected.GET("/bookings", bookingHandler.GetRoomBookings)
 
 	return router
 }

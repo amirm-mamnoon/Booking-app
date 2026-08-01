@@ -29,7 +29,7 @@ func NewRoomHandler(roomSvc services.RoomService, cache cache.CacheService) *Roo
 func (h *RoomHandler) CreateRoom(c *gin.Context) {
 	var createRoomInput services.CreateRoomInput
 	if err := c.ShouldBindJSON(&createRoomInput); err != nil {
-		c.JSON(http.StatusBadRequest, gin.H{"error:": "Invalid request body"})
+		c.JSON(http.StatusBadRequest, gin.H{"error": "Invalid request body"})
 		log.Printf("Error400: %v\n", err)
 		return
 	}
@@ -82,7 +82,7 @@ func (h *RoomHandler) ListRooms(c *gin.Context) {
 		page = 1
 	}
 
-	limit, err := strconv.Atoi(c.DefaultQuery("limit", "1"))
+	limit, err := strconv.Atoi(c.DefaultQuery("limit", "10"))
 	if err != nil || limit < 1 {
 		limit = 10
 	}

@@ -40,13 +40,7 @@ func (h *BookingHandler) CreateBooking(c *gin.Context) {
 		return
 	}
 
-	value, exists := c.Get("authUserID")
-	if !exists {
-		c.JSON(http.StatusForbidden, gin.H{"error": "Unauthorized user, action forbidden"})
-		return
-	}
-	userIdParam := value.(string)
-	userID, err := strconv.ParseUint(userIdParam, 10, 64)
+	userID := c.MustGet("authUserID").(uint)
 
 	booking, err := h.bookingSvc.Create(
 		uint(userID),
@@ -63,6 +57,13 @@ func (h *BookingHandler) CreateBooking(c *gin.Context) {
 			errors.Is(err, services.ErrOverlapDetectedByDB) {
 			c.JSON(http.StatusBadRequest, gin.H{"error": err.Error()})
 			log.Printf("Error400: %v\n", err)
+			return
+		}
+
+		if (errors.Is(err, services.ErrRoomNotFound)) ||
+			errors.Is(err, repositories.ErrRoomNotFound) {
+			c.JSON(http.StatusNotFound, gin.H{"error": err.Error()})
+			log.Printf("Error404: %v\n", err)
 			return
 		}
 
@@ -90,19 +91,9 @@ func (h *BookingHandler) CancelBooking(c *gin.Context) {
 		return
 	}
 
-	value, exists := c.Get("authUserID")
-	if !exists {
-		c.JSON(http.StatusForbidden, gin.H{"error": "Unauthorized user, action forbidden"})
-		return
-	}
-	userIdParam := value.(string)
-	userID, err := strconv.ParseUint(userIdParam, 10, 64)
-	if err != nil {
-		c.JSON(http.StatusUnauthorized, gin.H{"error": "user_id query parameter is required and must be a number"})
-		return
-	}
+	userID := c.MustGet("authUserID").(uint)
 
-	booking, err := h.bookingSvc.GetBookingByID(uint(bookingID))
+	booking, err := h.bookingSvc.GetBookingByID(userID)
 	if err != nil {
 		c.JSON(http.StatusNotFound, gin.H{"error": "Booking not found"})
 		return

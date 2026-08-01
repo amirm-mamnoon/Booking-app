@@ -4,7 +4,6 @@ import (
 	"errors"
 	"log"
 	"net/http"
-	"strconv"
 
 	"github.com/amirm-mamnoon/booking-app/internal/repositories"
 	"github.com/amirm-mamnoon/booking-app/internal/services"
@@ -68,13 +67,7 @@ func (h *UserHandler) GetUserByEmail(c *gin.Context) {
 }
 
 func (h *UserHandler) GetUserByID(c *gin.Context) {
-	value, exists := c.Get("authUserID")
-	if !exists {
-		c.JSON(http.StatusForbidden, gin.H{"error": "Unauthorized user, action forbidden"})
-		return
-	}
-	userIdParam := value.(string)
-	id, err := strconv.ParseUint(userIdParam, 10, 64)
+	id := c.MustGet("authUserID").(uint)
 
 	user, err := h.userSvc.GetUserByID(uint(id))
 	if err != nil {
